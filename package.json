@@ -1,0 +1,24 @@
+{
+  "name": "pi-exe-ollama-models",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Fill missing context window, output limit, reasoning and cost metadata for Ollama models served through the exe.dev LLM gateway.",
+  "keywords": [
+    "pi",
+    "pi-extension",
+    "exe.dev",
+    "ollama",
+    "context-window",
+    "thinking-levels"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mydnicq/pi-exe-ollama-models.git"
+  },
+  "pi": {
+    "extensions": ["extensions/exe-ollama-models/index.ts"]
+  },
+  "scripts": {
+    "test": "node --test extensions/exe-ollama-models/*.test.ts"
+  }
+}
