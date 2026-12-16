@@ -144,7 +144,7 @@ test("exe sync registers a native-id gateway provider", async () => {
 
     assert.equal(summaries[0].providerId, "exe-dev-ollama-cloud");
     assert.equal(calls.length, 1);
-    assert.equal(calls[0].id, "ollama-cloud-gateway");
+    assert.equal(calls[0].id, "ollama-cloud");
     assert.equal(calls[0].config.baseUrl, "https://llm.int.exe.xyz/ollama-cloud/v1");
     assert.equal(calls[0].config.api, "openai-completions");
     // The exe.dev extension unregisters providers whose apiKey is "integration" or "gateway".

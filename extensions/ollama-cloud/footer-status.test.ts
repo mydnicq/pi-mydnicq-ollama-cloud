@@ -13,10 +13,10 @@ const theme = { fg: (_token: string, text: string) => text };
 test("formatRightSide always includes provider, model and thinking effort", () => {
   assert.equal(
     formatRightSide(
-      { provider: "ollama-cloud-gateway", id: "deepseek-v4.1-flash:1214", reasoning: true },
+      { provider: "ollama-cloud", id: "deepseek-v4.1-flash:1214", reasoning: true },
       "max",
     ),
-    "(ollama-cloud-gateway) deepseek-v4.1-flash:1214 • max",
+    "(ollama-cloud) deepseek-v4.1-flash:1214 • max",
   );
   assert.equal(
     formatRightSide({ provider: "p", id: "m", reasoning: false }, "max"),
@@ -67,7 +67,7 @@ test("renderFooterLines puts provider/model/effort on one line and drops the ext
     theme,
     pwd: "/home/exedev/my-agents/property-scrapper",
     branch: "main",
-    model: { provider: "ollama-cloud-gateway", id: "deepseek-v4.1-flash:1214", reasoning: true },
+    model: { provider: "ollama-cloud", id: "deepseek-v4.1-flash:1214", reasoning: true },
     thinkingLevel: "max",
     autoCompactEnabled: true,
     contextUsage: { tokens: 1000, contextWindow: 1048576, percent: 18.9 },
@@ -77,7 +77,7 @@ test("renderFooterLines puts provider/model/effort on one line and drops the ext
   });
 
   assert.equal(lines.length, 2);
-  assert.match(lines[1], /\(ollama-cloud-gateway\) deepseek-v4\.1-flash:1214 • max$/);
+  assert.match(lines[1], /\(ollama-cloud\) deepseek-v4\.1-flash:1214 • max$/);
   assert.match(lines[1], /18\.9%\/1\.0M \(auto\)/);
-  assert.doesNotMatch(lines.join("\n"), /ollama-cloud-gateway\/deepseek/);
+  assert.doesNotMatch(lines.join("\n"), /ollama-cloud\/deepseek/);
 });

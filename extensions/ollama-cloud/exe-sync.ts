@@ -102,7 +102,7 @@ export async function syncGatewayOllamaModelOverrides(options: SyncOptions): Pro
 
     if (pi && gatewayBaseUrl && gatewayModels.size > 0) {
       pi.registerProvider(config.gatewayProviderId, {
-        name: "Ollama Cloud (exe gateway)",
+        name: "Ollama Cloud",
         baseUrl: gatewayBaseUrl,
         // Must not be "integration" or "gateway": the exe.dev extension's
         // session_start reconcile treats those as legacy routes and would

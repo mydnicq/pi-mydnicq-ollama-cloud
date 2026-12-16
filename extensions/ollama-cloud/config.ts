@@ -75,7 +75,7 @@ export const DEFAULT_CONFIG: ExeOllamaModelsConfig = {
   startupSync: true,
   syncDeadlineMs: 20_000,
   localProviderId: "ollama-cloud",
-  gatewayProviderId: "ollama-cloud-gateway",
+  gatewayProviderId: "ollama-cloud",
   upstreamProvider: "ollama-cloud",
   providerIdPrefix: "exe-dev-",
   ollamaBaseUrl: "https://ollama.com",
