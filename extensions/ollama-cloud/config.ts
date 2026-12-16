@@ -39,11 +39,6 @@ export interface ExeOllamaModelsConfig {
   upstreamProvider: string;
   /** Prefix that the exe.dev extension uses for provider ids. */
   providerIdPrefix: string;
-  /**
-   * One footer label for every provider id this package owns, in any mode.
-   * The ids differ per environment, so the footer reads one name everywhere.
-   */
-  providerLabel: string;
   /** Ollama metadata endpoint. `/api/show` is public for Ollama Cloud names. */
   ollamaBaseUrl: string;
   /** exe.dev integration discovery endpoint. */
@@ -81,7 +76,6 @@ export const DEFAULT_CONFIG: ExeOllamaModelsConfig = {
   syncDeadlineMs: 20_000,
   localProviderId: "ollama-cloud",
   gatewayProviderId: "ollama-cloud-gateway",
-  providerLabel: "pi-mydnicq-ollama-cloud",
   upstreamProvider: "ollama-cloud",
   providerIdPrefix: "exe-dev-",
   ollamaBaseUrl: "https://ollama.com",
@@ -110,23 +104,6 @@ export function providerIdForMode(config: ExeOllamaModelsConfig, mode: ResolvedM
   return mode === "local" ? config.localProviderId : `${config.providerIdPrefix}${config.upstreamProvider}`;
 }
 
-/** Every provider id this package owns or patches, across both modes. */
-export function ownedProviderIds(config: ExeOllamaModelsConfig): string[] {
-  return [
-    config.localProviderId,
-    config.gatewayProviderId,
-    `${config.providerIdPrefix}${config.upstreamProvider}`,
-  ];
-}
-
-/**
- * One footer label for the ids above, so local and exe read the same.
- * Any other provider id stays raw, for example `claude-bridge`.
- */
-export function providerDisplayLabel(config: ExeOllamaModelsConfig, providerId: string): string {
-  return ownedProviderIds(config).includes(providerId) ? config.providerLabel : providerId;
-}
-
 /**
  * Read the optional user config file and merge it over the defaults.
  * A missing or invalid file is not an error.
@@ -140,7 +117,6 @@ export function loadConfig(
   return {
     ...merged,
     mode: isModelsMode(merged.mode) ? merged.mode : DEFAULT_CONFIG.mode,
-    providerLabel: nonEmptyString(merged.providerLabel) ?? DEFAULT_CONFIG.providerLabel,
     defaultMaxTokens: positiveInteger(merged.defaultMaxTokens) ?? DEFAULT_CONFIG.defaultMaxTokens,
     modelMaxTokens: readModelMaxTokens(merged.modelMaxTokens),
   };
@@ -155,10 +131,6 @@ export function readConfigFile(path: string): Partial<ExeOllamaModelsConfig> {
   } catch {
     return {};
   }
-}
-
-function nonEmptyString(value: unknown): string | undefined {
-  return typeof value === "string" && value.trim() !== "" ? value.trim() : undefined;
 }
 
 function isModelsMode(value: unknown): value is ModelsMode {

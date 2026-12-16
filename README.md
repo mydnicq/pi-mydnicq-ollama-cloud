@@ -55,14 +55,9 @@ Effort levels are read per model, never hardcoded:
 
 The extension replaces Pi's built-in footer with one that always shows the
 provider, model and thinking effort on one line, for example
-`(pi-mydnicq-ollama-cloud) deepseek-v4.1-flash:1214 • max`. It keeps the working
+`(ollama-cloud-gateway) deepseek-v4.1-flash:1214 • max`. It keeps the working
 directory, git branch, token/cost/context stats and other extension statuses.
 Pi's built-in footer omits the provider when only one provider is available.
-
-One label covers every id this package owns, because the ids differ by
-environment: `ollama-cloud` locally, `ollama-cloud-gateway` and
-`exe-dev-ollama-cloud` on exe.dev. Set `providerLabel` in `ollama-cloud.json` to
-change it. Every other provider id stays raw.
 
 ## Install
 

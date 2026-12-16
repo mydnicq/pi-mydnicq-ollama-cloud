@@ -27,7 +27,6 @@ import {
   isExeDevVm,
   loadConfig,
   providerIdForMode,
-  providerDisplayLabel,
   resolveMode,
   type ExeOllamaModelsConfig,
   type ResolvedMode,
@@ -43,8 +42,8 @@ export default async function ollamaModelsExtension(pi: ExtensionAPI): Promise<v
   const config = loadConfig(agentDir);
   const mode = resolveMode(config.mode, isExeDevVm());
 
-  // One footer line with one provider label, model and thinking effort.
-  registerModelFooter(pi, (providerId) => providerDisplayLabel(config, providerId));
+  // One footer line with provider, model and thinking effort.
+  registerModelFooter(pi);
 
   if (config.startupSync) {
     await runStartupSync(pi, agentDir, config, mode);
