@@ -3,7 +3,6 @@ import { test } from "node:test";
 import {
   buildThinkingLevelMap,
   enabledThinkingLevels,
-  thinkingVocabularyFromModelsDev,
   thinkingVocabularyFromOllamaShow,
 } from "./thinking.ts";
 
@@ -45,18 +44,4 @@ test("toggle that cannot be disabled leaves off hidden", () => {
 test("missing thinking block yields no vocabulary", () => {
   assert.equal(thinkingVocabularyFromOllamaShow({ values: [] }), undefined);
   assert.equal(thinkingVocabularyFromOllamaShow(undefined), undefined);
-});
-
-test("models.dev reasoning options produce the same map", () => {
-  const vocabulary = thinkingVocabularyFromModelsDev([
-    { type: "toggle" },
-    { type: "effort", values: ["low", "high", "max"] },
-  ]);
-  assert.ok(vocabulary);
-  assert.deepEqual(enabledThinkingLevels(buildThinkingLevelMap(vocabulary)), ["off", "low", "high", "max"]);
-});
-
-test("models.dev options without effort or toggle yield nothing", () => {
-  assert.equal(thinkingVocabularyFromModelsDev([]), undefined);
-  assert.equal(thinkingVocabularyFromModelsDev([{ type: "effort", values: [] }]), undefined);
 });

@@ -1,46 +1,46 @@
-# pi-exe-ollama-models
+# pi-mydnicq-ollama-cloud
 
-Pi extension for Ollama models served through the exe.dev LLM gateway.
+Pi extension that gives Ollama models real metadata, both when Pi talks to
+Ollama Cloud directly and when it talks through the exe.dev LLM gateway.
 
 ## Why
 
-The gateway returns `"limits": null` and no reasoning data. Pi then falls back to:
+Neither route describes its models well:
 
-| field | fallback |
-|---|---|
-| context window | `128000` |
-| output tokens | `4096` |
-| reasoning | `false` |
-| cost | `0` |
+- The exe.dev gateway catalogue returns `"limits": null` and no reasoning data.
+- Ollama `/api/show` knows the context window, vision and thinking levels, but
+  publishes **no output-token limit**.
+- models.dev lags new snapshot ids. Its output value can equal the whole context
+  window. The server then rejects the request with HTTP 400.
 
-Ollama reports the real values. This extension writes them into `models.json`.
+This extension does not use models.dev. It reads `/api/show` and uses a
+configured output budget.
 
-## Install
+## Two modes
 
-On an exe.dev VM:
+| | local | exe |
+|---|---|---|
+| Where | any machine | an exe.dev VM (`/exe.dev`) |
+| Route | Ollama Cloud directly | the exe.dev LLM gateway |
+| Provider id | `ollama-cloud` | `exe-dev-ollama-cloud` |
+| What it does | registers the provider | writes `modelOverrides` in `models.json` |
+| Auth | `$OLLAMA_CLOUD_API_KEY` | the gateway route |
 
-```bash
-pi install git:github.com/mydnicq/pi-exe-ollama-models
-```
-
-Or copy the directory:
-
-```bash
-cp -R extensions/exe-ollama-models ~/.pi/agent/extensions/
-```
-
-Then run `/model` to reload `models.json`.
+`mode: "auto"` picks exe on a VM and local elsewhere.
 
 ## What it fills
 
-| field | first source | second source |
-|---|---|---|
-| `contextWindow` | `/api/show` `context_length` | models.dev `limit.context` |
-| `maxTokens` | models.dev `limit.output` | `32768` |
-| `reasoning` | `/api/show` `capabilities` | models.dev `reasoning` |
-| `thinkingLevelMap` | `/api/show` `thinking.values` | models.dev `reasoning_options` |
-| `input` | `/api/show` `vision` | models.dev modalities |
-| `cost` | models.dev `cost` | — |
+| field | source |
+|---|---|
+| `contextWindow` | `/api/show` `model_info.<arch>.context_length` |
+| `maxTokens` | config `defaultMaxTokens`, or `modelMaxTokens[id]` |
+| `reasoning` | `/api/show` `capabilities` contains `thinking` |
+| `thinkingLevelMap` | `/api/show` `thinking.values` |
+| `input` | `/api/show` `capabilities` contains `vision` |
+| `cost` | zero |
+
+The output budget is a request budget, not a model fact. An overestimate is a
+hard HTTP 400. An underestimate only shortens an answer. The default is 32768.
 
 Effort levels are read per model, never hardcoded:
 
@@ -51,49 +51,79 @@ Effort levels are read per model, never hardcoded:
 | `gemma4:31b` | `false, true` | off, high |
 | `clef:27b` | none | none |
 
-## How models update
+## Install
 
-| cache | contents | TTL |
-|---|---|---|
-| gateway catalogue | model ids and routes | 1 hour |
-| `/api/show` | context, capabilities, efforts | 1 day |
-| models.dev | output limit, cost | 7 days |
+On a Mac or Linux machine:
 
-A new model id is always a cache miss, so it is fetched on the next start. No code change is needed.
+```bash
+pi install /path/to/pi-mydnicq-ollama-cloud
+```
 
-Caches: `~/.pi/agent/cache/exe-ollama-models/`
+On an exe.dev VM:
+
+```bash
+pi install git:github.com/mydnicq/pi-mydnicq-ollama-cloud
+```
+
+Then restart Pi, or run `/reload`. In local mode the provider is registered at
+startup. In exe mode run `/model` after the first sync.
+
+The extension never reads, writes or logs the API key. It references the key as
+`$OLLAMA_CLOUD_API_KEY` and lets Pi resolve it from `auth.json` or the
+environment.
 
 ## Commands
 
 | command | effect |
 |---|---|
-| `/exe-ollama-models` | sync now |
-| `/exe-ollama-models status` | show written overrides |
-| `/exe-ollama-models sync --force` | ignore all caches |
+| `/ollama-models` | sync now |
+| `/ollama-models status` | show mode, provider and cache state |
+| `/ollama-models sync --force` | ignore every cache |
 
 ## Config
 
-`~/.pi/agent/exe-ollama-models.json`
+`~/.pi/agent/ollama-cloud.json`
 
 | key | default |
 |---|---|
-| `upstreamProvider` | `ollama-cloud` |
-| `providerIdPrefix` | `exe-dev-` |
-| `defaultMaxTokens` | `32768` |
-| `syncInput` | `true` |
-| `syncCost` | `true` |
-| `preserveUserThinkingLevelMap` | `true` |
+| `mode` | `"auto"` |
 | `startupSync` | `true` |
 | `syncDeadlineMs` | `20000` |
-| `gatewayCatalogCacheTtlMs` | `3600000` |
+| `localProviderId` | `"ollama-cloud"` |
+| `upstreamProvider` | `"ollama-cloud"` |
+| `providerIdPrefix` | `"exe-dev-"` |
+| `ollamaBaseUrl` | `"https://ollama.com"` |
+| `defaultMaxTokens` | `32768` |
+| `modelMaxTokens` | `{}` |
+| `syncInput` | `true` |
+| `preserveUserThinkingLevelMap` | `true` |
+| `ollamaIdsCacheTtlMs` | `3600000` |
 | `ollamaShowCacheTtlMs` | `86400000` |
-| `modelsDevCacheTtlMs` | `604800000` |
+| `gatewayCatalogCacheTtlMs` | `3600000` |
+
+Use `modelMaxTokens` to raise one model above the default:
+
+```json
+{ "modelMaxTokens": { "deepseek-v4.1-flash:1214": 65536 } }
+```
+
+## Caches
+
+Stored under `~/.pi/agent/cache/ollama-cloud/`.
+
+| cache | contents | TTL |
+|---|---|---|
+| `ollama-ids` | served model ids | 1 hour |
+| `ollama-show` | context, capabilities, efforts | 1 day |
+| `gateway-catalog` | exe.dev routes (exe mode) | 1 hour |
+
+A new model id is a cache miss, so it is fetched on the next start or sync.
 
 ## Notes
 
-- Writes `modelOverrides` in `~/.pi/agent/models.json`, for one provider.
-- Registers no provider. The exe.dev extension owns the route.
-- Writes both `id` and `id@<integration>`, because old and new exe.dev builds name models differently.
-- Does nothing on machines without `/exe.dev`.
-- Costs about 50 ms of startup with warm caches.
-- Test: `npm test` (33 tests).
+- In exe mode the extension registers no provider. The exe.dev extension owns
+  the route; this one only writes overrides for the ids and the `id@integration`
+  alias.
+- Existing user fields in a `modelOverrides` entry survive a sync.
+- `/api/show` is public for Ollama Cloud names, so metadata does not need a key.
+- Run `npm test` for the test suite (32 tests).

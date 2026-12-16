@@ -1,24 +1,25 @@
 {
-  "name": "pi-exe-ollama-models",
-  "version": "0.1.0",
+  "name": "pi-mydnicq-ollama-cloud",
+  "version": "0.2.0",
   "type": "module",
-  "description": "Fill missing context window, output limit, reasoning and cost metadata for Ollama models served through the exe.dev LLM gateway.",
+  "description": "Real context window, output budget, reasoning and thinking metadata for Ollama models, direct or through the exe.dev LLM gateway.",
   "keywords": [
     "pi",
     "pi-extension",
     "exe.dev",
     "ollama",
+    "ollama-cloud",
     "context-window",
     "thinking-levels"
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/mydnicq/pi-exe-ollama-models.git"
+    "url": "git+https://github.com/mydnicq/pi-mydnicq-ollama-cloud.git"
   },
   "pi": {
-    "extensions": ["extensions/exe-ollama-models/index.ts"]
+    "extensions": ["extensions/ollama-cloud/index.ts"]
   },
   "scripts": {
-    "test": "node --test extensions/exe-ollama-models/*.test.ts"
+    "test": "node --test extensions/ollama-cloud/*.test.ts"
   }
 }

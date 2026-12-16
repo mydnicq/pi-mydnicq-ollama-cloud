@@ -55,23 +55,6 @@ export function thinkingVocabularyFromOllamaShow(
   return { canDisableThinking, effortValues, binaryToggle };
 }
 
-/**
- * Read the vocabulary from models.dev `reasoning_options`.
- * A `toggle` entry means thinking can be turned off.
- */
-export function thinkingVocabularyFromModelsDev(
-  reasoningOptions: ReadonlyArray<{ type: string; values?: string[] }> | undefined,
-): ThinkingVocabulary | undefined {
-  if (!reasoningOptions || reasoningOptions.length === 0) return undefined;
-  const canDisableThinking = reasoningOptions.some((option) => option.type === "toggle");
-  const effortValues =
-    reasoningOptions
-      .find((option) => option.type === "effort")
-      ?.values?.filter((value) => (SHARED_EFFORT_LEVELS as readonly string[]).includes(value)) ?? [];
-  if (!canDisableThinking && effortValues.length === 0) return undefined;
-  return { canDisableThinking, effortValues, binaryToggle: false };
-}
-
 /** Turn a vocabulary into a Pi thinking-level map. */
 export function buildThinkingLevelMap(vocabulary: ThinkingVocabulary): ThinkingLevelMap {
   const map: ThinkingLevelMap = {

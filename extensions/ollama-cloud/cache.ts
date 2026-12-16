@@ -1,4 +1,4 @@
-/** TTL cache files under `<agentDir>/cache/exe-ollama-models`. */
+/** TTL cache files under `<agentDir>/cache/ollama-cloud`. */
 
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -9,7 +9,7 @@ export interface CacheFileEntry<T> {
 }
 
 export function cacheDirectory(agentDir: string): string {
-  return join(agentDir, "cache", "exe-ollama-models");
+  return join(agentDir, "cache", "ollama-cloud");
 }
 
 export function cacheFilePath(agentDir: string, name: string): string {

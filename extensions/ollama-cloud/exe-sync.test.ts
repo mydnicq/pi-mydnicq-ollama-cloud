@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, test } from "node:test";
 import { DEFAULT_CONFIG } from "./config.ts";
-import { modelsJsonPath, syncGatewayOllamaModelOverrides } from "./sync.ts";
+import { modelsJsonPath, syncGatewayOllamaModelOverrides } from "./exe-sync.ts";
 import type { ModelsJson } from "./models-json.ts";
 
 const originalFetch = globalThis.fetch;
@@ -37,11 +37,10 @@ function installFetchStub(routes: StubRoute[]): void {
 function gatewayConfig() {
   return {
     ...DEFAULT_CONFIG,
-    requireExeDevVm: false,
+    mode: "exe" as const,
+    startupSync: false,
     reflectionUrl: "https://reflection.example/integrations",
     ollamaBaseUrl: "https://ollama.example",
-    modelsDevUrl: "https://modelsdev.example/api.json",
-    startupSync: false,
   };
 }
 
@@ -73,33 +72,19 @@ function happyRoutes(): StubRoute[] {
         thinking: { values: [false, "low", "high", "max"], default: "high" },
       },
     },
-    {
-      match: (url) => url === "https://modelsdev.example/api.json",
-      body: {
-        "ollama-cloud": {
-          models: {
-            "deepseek-v4.1-flash": {
-              limit: { context: 1048576, output: 384000 },
-              cost: { input: 0.15, output: 0.6, cache_read: 0.003 },
-              reasoning: true,
-              modalities: { input: ["text"] },
-            },
-          },
-        },
-      },
-    },
   ];
 }
 
 test("sync writes overrides for the bare id and the aliased id", async () => {
-  const agentDir = mkdtempSync(join(tmpdir(), "exe-ollama-models-"));
+  const agentDir = mkdtempSync(join(tmpdir(), "ollama-cloud-"));
   try {
     installFetchStub(happyRoutes());
     const summaries = await syncGatewayOllamaModelOverrides({ agentDir, config: gatewayConfig(), now: 1000 });
 
     assert.equal(summaries.length, 1);
+    assert.equal(summaries[0].mode, "exe");
     assert.equal(summaries[0].providerId, "exe-dev-ollama-cloud");
-    assert.equal(summaries[0].gatewayModelCount, 1);
+    assert.equal(summaries[0].modelCount, 2);
     assert.deepEqual(summaries[0].unresolvedIds, []);
     assert.deepEqual(summaries[0].addedIds.sort(), [
       "deepseek-v4.1-flash:1017",
@@ -112,20 +97,19 @@ test("sync writes overrides for the bare id and the aliased id", async () => {
     ];
     assert.ok(entry);
     assert.equal(entry.contextWindow, 1_048_576);
-    assert.equal(entry.maxTokens, 384_000);
+    assert.equal(entry.maxTokens, 32_768);
     assert.equal(entry.reasoning, true);
     assert.deepEqual(entry.input, ["text", "image"]);
     assert.equal(entry.thinkingLevelMap?.off, "none");
     assert.equal(entry.thinkingLevelMap?.max, "max");
     assert.equal(entry.thinkingLevelMap?.medium, null);
-    assert.deepEqual(entry.cost, { input: 0.15, output: 0.6, cacheRead: 0.003, cacheWrite: 0 });
   } finally {
     rmSync(agentDir, { recursive: true, force: true });
   }
 });
 
 test("a second run with fresh caches performs no network calls", async () => {
-  const agentDir = mkdtempSync(join(tmpdir(), "exe-ollama-models-"));
+  const agentDir = mkdtempSync(join(tmpdir(), "ollama-cloud-"));
   try {
     installFetchStub(happyRoutes());
     await syncGatewayOllamaModelOverrides({ agentDir, config: gatewayConfig(), now: 1000 });
@@ -142,25 +126,24 @@ test("a second run with fresh caches performs no network calls", async () => {
   }
 });
 
-test("models.dev supplies the context window when /api/show fails", async () => {
-  const agentDir = mkdtempSync(join(tmpdir(), "exe-ollama-models-"));
+test("a failed /api/show leaves the model unresolved and writes nothing", async () => {
+  const agentDir = mkdtempSync(join(tmpdir(), "ollama-cloud-"));
   try {
     installFetchStub([
       ...happyRoutes().filter((route) => !route.match("https://ollama.example/api/show")),
       { match: (url) => url === "https://ollama.example/api/show", status: 500, body: { error: "boom" } },
     ]);
     const summaries = await syncGatewayOllamaModelOverrides({ agentDir, config: gatewayConfig(), now: 1000 });
-    assert.equal(summaries[0].modelsDevOnlyCount, 1);
-    const modelsJson = JSON.parse(readFileSync(modelsJsonPath(agentDir), "utf8")) as ModelsJson;
-    const entry = modelsJson.providers?.["exe-dev-ollama-cloud"]?.modelOverrides?.["deepseek-v4.1-flash:1017"];
-    assert.equal(entry?.contextWindow, 1_048_576);
+    assert.deepEqual(summaries[0].unresolvedIds, ["deepseek-v4.1-flash:1017"]);
+    assert.equal(summaries[0].modelCount, 0);
+    assert.equal(summaries[0].addedIds.length, 0);
   } finally {
     rmSync(agentDir, { recursive: true, force: true });
   }
 });
 
 test("existing user entries survive a sync", async () => {
-  const agentDir = mkdtempSync(join(tmpdir(), "exe-ollama-models-"));
+  const agentDir = mkdtempSync(join(tmpdir(), "ollama-cloud-"));
   try {
     writeFileSync(
       modelsJsonPath(agentDir),
@@ -189,7 +172,7 @@ test("existing user entries survive a sync", async () => {
 });
 
 test("no ollama models in the catalogue yields a skipped summary", async () => {
-  const agentDir = mkdtempSync(join(tmpdir(), "exe-ollama-models-"));
+  const agentDir = mkdtempSync(join(tmpdir(), "ollama-cloud-"));
   try {
     installFetchStub([
       {

@@ -8,7 +8,8 @@
  *   - `thinking.values` -> the reasoning efforts the model accepts, for example
  *     [false, "low", "high", "max"], and `thinking.default`
  *
- * It reports no output-token limit. That number comes from models.dev.
+ * It reports no output-token limit. The output budget is a configured value,
+ * never a guess from an external catalogue. See config.ts.
  */
 
 import { fetchJson } from "./http.ts";

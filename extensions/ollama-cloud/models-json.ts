@@ -8,7 +8,16 @@
 
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
-import type { OllamaModelOverride } from "./resolve.ts";
+import type { ThinkingLevelMap } from "./thinking.ts";
+
+/** The fields this extension owns in a `modelOverrides` entry. */
+export interface OllamaModelOverride {
+  contextWindow?: number;
+  maxTokens?: number;
+  reasoning?: boolean;
+  thinkingLevelMap?: ThinkingLevelMap;
+  input?: Array<"text" | "image">;
+}
 
 export interface ProviderEntry {
   modelOverrides?: Record<string, OllamaModelOverride>;
