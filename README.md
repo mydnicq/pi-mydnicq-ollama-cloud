@@ -51,10 +51,12 @@ Effort levels are read per model, never hardcoded:
 | `gemma4:31b` | `false, true` | off, high |
 | `clef:27b` | none | none |
 
-## Footer model label
+## Footer
 
-The extension writes a footer status line in the form
-`provider/model` (for example `ollama-cloud-gateway/deepseek-v4.1-flash:1214`).
+The extension replaces Pi's built-in footer with one that always shows the
+provider, model and thinking effort on one line, for example
+`(ollama-cloud-gateway) deepseek-v4.1-flash:1214 • max`. It keeps the working
+directory, git branch, token/cost/context stats and other extension statuses.
 Pi's built-in footer omits the provider when only one provider is available.
 
 ## Install
@@ -149,4 +151,4 @@ A new model id is a cache miss, so it is fetched on the next start or sync.
   `integration` or `gateway` during its session-start reconcile.
 - Existing user fields in a `modelOverrides` entry survive a sync.
 - `/api/show` is public for Ollama Cloud names, so metadata does not need a key.
-- Run `npm test` for the test suite (36 tests).
+- Run `npm test` for the test suite (37 tests).

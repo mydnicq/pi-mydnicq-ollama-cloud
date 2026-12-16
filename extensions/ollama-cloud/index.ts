@@ -31,7 +31,7 @@ import {
   type ExeOllamaModelsConfig,
   type ResolvedMode,
 } from "./config.ts";
-import { registerModelStatus } from "./footer-status.ts";
+import { registerModelFooter } from "./footer-status.ts";
 import { listOverrideIds, readModelsJson } from "./models-json.ts";
 import { modelsJsonPath, syncGatewayOllamaModelOverrides } from "./exe-sync.ts";
 import { syncLocalModels } from "./local-provider.ts";
@@ -42,9 +42,8 @@ export default async function ollamaModelsExtension(pi: ExtensionAPI): Promise<v
   const config = loadConfig(agentDir);
   const mode = resolveMode(config.mode, isExeDevVm());
 
-  // Show provider and model in the footer (the built-in footer hides the
-  // provider when only one provider is available).
-  registerModelStatus(pi);
+  // One footer line with provider, model and thinking effort.
+  registerModelFooter(pi);
 
   if (config.startupSync) {
     await runStartupSync(pi, agentDir, config, mode);
