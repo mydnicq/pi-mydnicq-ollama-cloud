@@ -111,7 +111,7 @@ export async function syncGatewayOllamaModelOverrides(options: SyncOptions): Pro
         api: "openai-completions",
         models: [...gatewayModels.values()],
       });
-      log(`registered ${gatewayModels.size} native-id models for ${config.gatewayProviderId}`);
+      log(`registered ${gatewayModels.size} native-id models for ${config.providerLabel}`);
     }
 
     return summaries;
