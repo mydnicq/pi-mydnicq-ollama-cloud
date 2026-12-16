@@ -105,7 +105,7 @@ async function runStartupSync(
     if (mode === "local") {
       const summary = summaries[0];
       if (summary?.modelCount) {
-        console.log(`[ollama-models] registered ${summary.modelCount} models for ${config.providerLabel}`);
+        console.log(`[ollama-models] registered ${summary.modelCount} models for ${summary.providerId}`);
       } else {
         console.warn(
           `[ollama-models] local sync produced no models: ${summary?.skippedReason ?? "unknown reason"}`,
