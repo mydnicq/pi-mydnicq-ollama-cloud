@@ -43,6 +43,8 @@ export interface FooterRenderInput {
   sessionName?: string;
   model?: FooterModel;
   thinkingLevel?: string;
+  /** Footer label for the active provider; defaults to the raw provider id. */
+  providerName?: string;
   autoCompactEnabled: boolean;
   contextUsage?: FooterContextUsage;
   usageTotals: UsageTotals;
@@ -54,9 +56,10 @@ export interface FooterRenderInput {
 export function formatRightSide(
   model: FooterModel | undefined,
   thinkingLevel: string | undefined,
+  providerName?: string,
 ): string {
   if (!model) return "no-model";
-  let text = `(${model.provider}) ${model.id}`;
+  let text = `(${providerName ?? model.provider}) ${model.id}`;
   if (model.reasoning) {
     const level = thinkingLevel || "off";
     text += level === "off" ? " • thinking off" : ` • ${level}`;
@@ -196,7 +199,7 @@ export function renderFooterLines(input: FooterRenderInput): string[] {
   statsParts.push(contextDisplay);
 
   let left = statsParts.join(" ");
-  const right = formatRightSide(input.model, input.thinkingLevel);
+  const right = formatRightSide(input.model, input.thinkingLevel, input.providerName);
   const minPadding = 2;
   const leftWidth = visibleLength(left);
   let rightPart = right;
@@ -227,7 +230,10 @@ export function renderFooterLines(input: FooterRenderInput): string[] {
   return lines;
 }
 
-export function registerModelFooter(pi: ExtensionAPI): void {
+export function registerModelFooter(
+  pi: ExtensionAPI,
+  resolveProviderName?: (providerId: string) => string,
+): void {
   let latestCtx: ExtensionContext | undefined;
   let requestRender: (() => void) | undefined;
 
@@ -270,14 +276,19 @@ export function registerModelFooter(pi: ExtensionAPI): void {
           try {
             sessionName = active.sessionManager.getSessionName();
           } catch {}
+          const activeModel = active.model as FooterModel | undefined;
           return renderFooterLines({
             width,
             theme,
             pwd: active.sessionManager.getCwd(),
             branch: footerData.getGitBranch(),
             sessionName,
-            model: active.model as FooterModel | undefined,
+            model: activeModel,
             thinkingLevel: active.thinkingLevel,
+            providerName:
+              activeModel && resolveProviderName
+                ? resolveProviderName(activeModel.provider)
+                : undefined,
             autoCompactEnabled,
             contextUsage,
             usageTotals: totals,
