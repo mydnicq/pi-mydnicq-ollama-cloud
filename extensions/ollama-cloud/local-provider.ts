@@ -11,6 +11,7 @@ import { cacheFilePath, cacheIsFresh, readCacheFile, writeCacheFile } from "./ca
 import type { ExeOllamaModelsConfig } from "./config.ts";
 import { fetchJson } from "./http.ts";
 import { resolveOllamaModelMetadata, type ResolvedModelMetadata } from "./resolve.ts";
+import { toProviderModel, trimTrailingSlash } from "./provider-models.ts";
 import { loadShows } from "./show-cache.ts";
 import type { SyncSummary } from "./summary.ts";
 
@@ -184,20 +185,3 @@ async function loadModelIds(
   return { ids: [], idsSource: "empty" };
 }
 
-function toProviderModel(nativeId: string, metadata: ResolvedModelMetadata): ProviderModelConfig {
-  return {
-    id: nativeId,
-    name: nativeId,
-    reasoning: metadata.reasoning,
-    ...(metadata.thinkingLevelMap ? { thinkingLevelMap: metadata.thinkingLevelMap } : {}),
-    input: metadata.input,
-    cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
-    contextWindow: metadata.contextWindow!,
-    maxTokens: metadata.maxTokens,
-    compat: { supportsDeveloperRole: false, supportsReasoningEffort: true },
-  };
-}
-
-function trimTrailingSlash(value: string): string {
-  return value.replace(/\/+$/, "");
-}

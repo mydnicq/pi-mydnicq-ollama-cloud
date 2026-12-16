@@ -17,4 +17,5 @@ test("an explicit mode wins over the marker", () => {
 test("each mode maps to its own provider id", () => {
   assert.equal(providerIdForMode(config, "local"), "ollama-cloud");
   assert.equal(providerIdForMode(config, "exe"), "exe-dev-ollama-cloud");
+  assert.equal(config.gatewayProviderId, "ollama-cloud-gateway");
 });

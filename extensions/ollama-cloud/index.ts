@@ -134,7 +134,7 @@ async function runSync(
   if (mode === "local") {
     return [await syncLocalModels(pi, { agentDir, config, force })];
   }
-  return syncGatewayOllamaModelOverrides({ agentDir, config, force, log });
+  return syncGatewayOllamaModelOverrides({ agentDir, config, force, log, pi });
 }
 
 function describeStatus(
@@ -164,12 +164,12 @@ function describeStatus(
 
   const overrideIds = listOverrideIds(readModelsJson(path), providerId);
   if (overrideIds.length === 0) {
-    return `Mode: exe. No overrides for ${providerId}. Run /ollama-models sync.`;
+    return `Mode: exe. No overrides for ${providerId}. Native-id provider: ${config.gatewayProviderId}. Run /ollama-models sync.`;
   }
 
   const sample = overrideIds.slice(0, 6).join(", ");
   const more = overrideIds.length > 6 ? ` and ${overrideIds.length - 6} more` : "";
-  return `Mode: exe. ${providerId}: ${overrideIds.length} overrides (${sample}${more}). ${configNote}`;
+  return `Mode: exe. ${providerId}: ${overrideIds.length} overrides (${sample}${more}). Native-id provider: ${config.gatewayProviderId}. ${configNote}`;
 }
 
 function formatSummaries(summaries: SyncSummary[]): string {

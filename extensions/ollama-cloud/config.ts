@@ -29,6 +29,12 @@ export interface ExeOllamaModelsConfig {
   integrationName?: string;
   /** Provider id registered in local mode. */
   localProviderId: string;
+  /**
+   * Provider id registered in exe mode with native model ids on the gateway.
+   * The exe.dev extension's own provider uses `id@integration` aliases, which
+   * compaction requests cannot rewrite; the native-id route avoids that.
+   */
+  gatewayProviderId: string;
   /** Gateway route to read in exe mode, for example "ollama-cloud". */
   upstreamProvider: string;
   /** Prefix that the exe.dev extension uses for provider ids. */
@@ -69,6 +75,7 @@ export const DEFAULT_CONFIG: ExeOllamaModelsConfig = {
   startupSync: true,
   syncDeadlineMs: 20_000,
   localProviderId: "ollama-cloud",
+  gatewayProviderId: "ollama-cloud-gateway",
   upstreamProvider: "ollama-cloud",
   providerIdPrefix: "exe-dev-",
   ollamaBaseUrl: "https://ollama.com",

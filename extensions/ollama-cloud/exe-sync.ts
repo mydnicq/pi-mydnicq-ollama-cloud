@@ -1,13 +1,17 @@
 /**
- * exe mode: fill `modelOverrides` for the gateway provider.
+ * exe mode: fill `modelOverrides` for the gateway provider AND register a
+ * native-id provider on the same gateway route.
  *
- * The exe.dev extension owns the route and registers `exe-dev-ollama-cloud`.
- * This module never registers a provider. It reads the gateway catalogue and
- * writes metadata overrides into models.json, keyed by both the bare model id
- * and the `id@integration` alias that older gateway builds use.
+ * The exe.dev extension owns `exe-dev-ollama-cloud`, whose model ids carry an
+ * `id@integration` alias. Normal requests rewrite that alias through the
+ * `before_provider_request` hook, but compaction/branch-summary requests do not
+ * run that hook, so they send the alias verbatim and the gateway answers 404.
+ * Registering a second provider on the gateway route with the native ids gives
+ * both modes a model id the gateway accepts as-is.
  */
 
 import { join } from "node:path";
+import type { ExtensionAPI, ProviderModelConfig } from "@earendil-works/pi-coding-agent";
 import { cacheFilePath, cacheIsFresh, readCacheFile, writeCacheFile } from "./cache.ts";
 import { providerIdForMode, type ExeOllamaModelsConfig } from "./config.ts";
 import {
@@ -23,6 +27,7 @@ import {
   type ModelsJson,
   type OllamaModelOverride,
 } from "./models-json.ts";
+import { toProviderModel, trimTrailingSlash } from "./provider-models.ts";
 import { resolveOllamaModelMetadata } from "./resolve.ts";
 import { loadShows } from "./show-cache.ts";
 import type { SyncSummary } from "./summary.ts";
@@ -33,6 +38,8 @@ export interface SyncOptions {
   now?: number;
   force?: boolean;
   log?: (message: string) => void;
+  /** When supplied, the native-id gateway provider is registered. */
+  pi?: ExtensionAPI;
 }
 
 export function modelsJsonPath(agentDir: string): string {
@@ -41,7 +48,7 @@ export function modelsJsonPath(agentDir: string): string {
 
 /** Run one gateway sync. Never throws for network or file problems. */
 export async function syncGatewayOllamaModelOverrides(options: SyncOptions): Promise<SyncSummary[]> {
-  const { agentDir, config, force = false, log = () => {} } = options;
+  const { agentDir, config, force = false, log = () => {}, pi } = options;
   const now = options.now ?? Date.now();
   const providerId = providerIdForMode(config, "exe");
 
@@ -73,20 +80,40 @@ export async function syncGatewayOllamaModelOverrides(options: SyncOptions): Pro
     }
 
     const summaries: SyncSummary[] = [];
+    const gatewayModels = new Map<string, ProviderModelConfig>();
+    let gatewayBaseUrl: string | undefined;
+
     for (const route of routes) {
-      summaries.push(
-        await syncRoute({
-          agentDir,
-          config,
-          integrationName: route.integration.name,
-          models: route.models,
-          force,
-          now,
-          signal: controller.signal,
-          log,
-        }),
-      );
+      const result = await syncRoute({
+        agentDir,
+        config,
+        integrationName: route.integration.name,
+        models: route.models,
+        force,
+        now,
+        signal: controller.signal,
+        log,
+      });
+      summaries.push(result.summary);
+      if (result.models.length === 0) continue;
+      gatewayBaseUrl ??= `${trimTrailingSlash(route.integration.baseUrl)}/${config.upstreamProvider}/v1`;
+      for (const model of result.models) gatewayModels.set(model.id, model);
     }
+
+    if (pi && gatewayBaseUrl && gatewayModels.size > 0) {
+      pi.registerProvider(config.gatewayProviderId, {
+        name: "Ollama Cloud (exe gateway)",
+        baseUrl: gatewayBaseUrl,
+        // Must not be "integration" or "gateway": the exe.dev extension's
+        // session_start reconcile treats those as legacy routes and would
+        // unregister this provider. The gateway accepts this dummy key.
+        apiKey: "exe",
+        api: "openai-completions",
+        models: [...gatewayModels.values()],
+      });
+      log(`registered ${gatewayModels.size} native-id models for ${config.gatewayProviderId}`);
+    }
+
     return summaries;
   } catch (error) {
     log(`sync failed: ${error instanceof Error ? error.message : String(error)}`);
@@ -118,7 +145,12 @@ interface SyncRouteOptions {
   log: (message: string) => void;
 }
 
-async function syncRoute(options: SyncRouteOptions): Promise<SyncSummary> {
+interface SyncRouteResult {
+  summary: SyncSummary;
+  models: ProviderModelConfig[];
+}
+
+async function syncRoute(options: SyncRouteOptions): Promise<SyncRouteResult> {
   const { agentDir, config, integrationName, models, force, now, signal, log } = options;
   const providerId = providerIdForMode(config, "exe");
   const nativeIds = models.map((model) => model.nativeId);
@@ -134,6 +166,7 @@ async function syncRoute(options: SyncRouteOptions): Promise<SyncSummary> {
 
   const overrides: Record<string, OllamaModelOverride> = {};
   const unresolvedIds: string[] = [];
+  const providerModels: ProviderModelConfig[] = [];
 
   for (const nativeId of nativeIds) {
     const metadata = resolveOllamaModelMetadata({ nativeId, show: shows.get(nativeId), config });
@@ -141,6 +174,8 @@ async function syncRoute(options: SyncRouteOptions): Promise<SyncSummary> {
       unresolvedIds.push(nativeId);
       continue;
     }
+
+    providerModels.push(toProviderModel(nativeId, metadata));
 
     const override: OllamaModelOverride = {
       contextWindow: metadata.contextWindow,
@@ -169,13 +204,16 @@ async function syncRoute(options: SyncRouteOptions): Promise<SyncSummary> {
   }
 
   return {
-    mode: "exe",
-    providerId,
-    modelCount: listOverrideIds(merged.next, providerId).length,
-    addedIds: merged.addedIds.sort(),
-    changedIds: merged.changedIds.sort(),
-    unresolvedIds,
-    showCount,
+    summary: {
+      mode: "exe",
+      providerId,
+      modelCount: listOverrideIds(merged.next, providerId).length,
+      addedIds: merged.addedIds.sort(),
+      changedIds: merged.changedIds.sort(),
+      unresolvedIds,
+      showCount,
+    },
+    models: providerModels,
   };
 }
 

@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, test } from "node:test";
+import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { DEFAULT_CONFIG } from "./config.ts";
 import { modelsJsonPath, syncGatewayOllamaModelOverrides } from "./exe-sync.ts";
 import type { ModelsJson } from "./models-json.ts";
@@ -108,6 +109,63 @@ test("sync writes overrides for the bare id and the aliased id", async () => {
   }
 });
 
+test("exe sync registers a native-id gateway provider", async () => {
+  const agentDir = mkdtempSync(join(tmpdir(), "ollama-cloud-"));
+  try {
+    installFetchStub(happyRoutes());
+    const calls: Array<{
+      id: string;
+      config: {
+        baseUrl?: string;
+        apiKey?: string;
+        api?: string;
+        models?: Array<{
+          id: string;
+          contextWindow?: number;
+          maxTokens?: number;
+          reasoning?: boolean;
+          input?: string[];
+          thinkingLevelMap?: Record<string, string | null>;
+        }>;
+      };
+    }> = [];
+    const pi = {
+      registerProvider: (id: string, config: (typeof calls)[number]["config"]) => {
+        calls.push({ id, config });
+      },
+    } as unknown as ExtensionAPI;
+
+    const summaries = await syncGatewayOllamaModelOverrides({
+      agentDir,
+      config: gatewayConfig(),
+      now: 1000,
+      pi,
+    });
+
+    assert.equal(summaries[0].providerId, "exe-dev-ollama-cloud");
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].id, "ollama-cloud-gateway");
+    assert.equal(calls[0].config.baseUrl, "https://llm.int.exe.xyz/ollama-cloud/v1");
+    assert.equal(calls[0].config.api, "openai-completions");
+    // The exe.dev extension unregisters providers whose apiKey is "integration" or "gateway".
+    assert.notEqual(calls[0].config.apiKey, "integration");
+    assert.notEqual(calls[0].config.apiKey, "gateway");
+    assert.deepEqual(
+      calls[0].config.models?.map((model) => model.id),
+      ["deepseek-v4.1-flash:1017"],
+    );
+    const model = calls[0].config.models?.[0];
+    assert.ok(model);
+    assert.equal(model.contextWindow, 1_048_576);
+    assert.equal(model.maxTokens, 32_768);
+    assert.equal(model.reasoning, true);
+    assert.deepEqual(model.input, ["text", "image"]);
+    assert.equal(model.thinkingLevelMap?.max, "max");
+  } finally {
+    rmSync(agentDir, { recursive: true, force: true });
+  }
+});
+
 test("a second run with fresh caches performs no network calls", async () => {
   const agentDir = mkdtempSync(join(tmpdir(), "ollama-cloud-"));
   try {
@@ -133,10 +191,22 @@ test("a failed /api/show leaves the model unresolved and writes nothing", async 
       ...happyRoutes().filter((route) => !route.match("https://ollama.example/api/show")),
       { match: (url) => url === "https://ollama.example/api/show", status: 500, body: { error: "boom" } },
     ]);
-    const summaries = await syncGatewayOllamaModelOverrides({ agentDir, config: gatewayConfig(), now: 1000 });
+    let registrations = 0;
+    const pi = {
+      registerProvider: () => {
+        registrations += 1;
+      },
+    } as unknown as ExtensionAPI;
+    const summaries = await syncGatewayOllamaModelOverrides({
+      agentDir,
+      config: gatewayConfig(),
+      now: 1000,
+      pi,
+    });
     assert.deepEqual(summaries[0].unresolvedIds, ["deepseek-v4.1-flash:1017"]);
     assert.equal(summaries[0].modelCount, 0);
     assert.equal(summaries[0].addedIds.length, 0);
+    assert.equal(registrations, 0);
   } finally {
     rmSync(agentDir, { recursive: true, force: true });
   }

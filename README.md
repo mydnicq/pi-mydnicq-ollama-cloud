@@ -22,9 +22,9 @@ configured output budget.
 |---|---|---|
 | Where | any machine | an exe.dev VM (`/exe.dev`) |
 | Route | Ollama Cloud directly | the exe.dev LLM gateway |
-| Provider id | `ollama-cloud` | `exe-dev-ollama-cloud` |
-| What it does | registers the provider | writes `modelOverrides` in `models.json` |
-| Auth | `$OLLAMA_CLOUD_API_KEY` | the gateway route |
+| Provider id | `ollama-cloud` | `ollama-cloud-gateway` (native ids) + overrides for `exe-dev-ollama-cloud` |
+| What it does | registers the provider | registers the native-id gateway provider and writes `modelOverrides` in `models.json` |
+| Auth | `$OLLAMA_CLOUD_API_KEY` | the gateway route (dummy key `exe`) |
 
 `mode: "auto"` picks exe on a VM and local elsewhere.
 
@@ -66,7 +66,19 @@ pi install git:github.com/mydnicq/pi-mydnicq-ollama-cloud
 ```
 
 Then restart Pi, or run `/reload`. In local mode the provider is registered at
-startup. In exe mode run `/model` after the first sync.
+startup. In exe mode the native-id provider `ollama-cloud-gateway` is registered
+at startup; run `/model` and select a model from it.
+
+### Why the native-id provider exists
+
+The exe.dev extension registers `exe-dev-ollama-cloud` with ids such as
+`deepseek-v4.1-flash:1214@llm`. Normal chat requests rewrite that alias to the
+native id in the `before_provider_request` hook, but compaction and branch
+summaries do not run that hook. They send the `@llm` id to the gateway, which
+rejects it with HTTP 404 and compaction fails. `ollama-cloud-gateway` uses the
+native ids (`deepseek-v4.1-flash:1214`) directly on the same route, so chat and
+summaries both work. Overrides for `exe-dev-ollama-cloud` are still written so
+the exe-dev provider keeps correct metadata.
 
 The extension never reads, writes or logs the API key. It references the key as
 `$OLLAMA_CLOUD_API_KEY` and lets Pi resolve it from `auth.json` or the
@@ -90,6 +102,7 @@ environment.
 | `startupSync` | `true` |
 | `syncDeadlineMs` | `20000` |
 | `localProviderId` | `"ollama-cloud"` |
+| `gatewayProviderId` | `"ollama-cloud-gateway"` |
 | `upstreamProvider` | `"ollama-cloud"` |
 | `providerIdPrefix` | `"exe-dev-"` |
 | `ollamaBaseUrl` | `"https://ollama.com"` |
@@ -121,9 +134,13 @@ A new model id is a cache miss, so it is fetched on the next start or sync.
 
 ## Notes
 
-- In exe mode the extension registers no provider. The exe.dev extension owns
-  the route; this one only writes overrides for the ids and the `id@integration`
-  alias.
+- In exe mode the extension writes overrides for `exe-dev-ollama-cloud` and its
+  `id@integration` aliases, and registers `ollama-cloud-gateway` with native ids
+  on the gateway route. Select the native-id provider in `/model` for sessions
+  that need compaction.
+- The `ollama-cloud-gateway` provider uses the dummy API key `exe`, not
+  `integration`: the exe.dev extension unregisters providers whose key is
+  `integration` or `gateway` during its session-start reconcile.
 - Existing user fields in a `modelOverrides` entry survive a sync.
 - `/api/show` is public for Ollama Cloud names, so metadata does not need a key.
-- Run `npm test` for the test suite (32 tests).
+- Run `npm test` for the test suite (33 tests).
